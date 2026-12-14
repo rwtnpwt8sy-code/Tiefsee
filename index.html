@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0B1418">
+<title>Tiefsee</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0B1418;
+    --surface: #12222A;
+    --line: #1E3640;
+    --text: #E6F0EE;
+    --muted: #7F9A98;
+    --accent: #F2B544;
+    --accent-ink: #1A1305;
+    --font: "Bricolage Grotesque", -apple-system, "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); height: 100%; }
+  body { color: var(--text); font-family: var(--font); min-height: 100%; overflow-x: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* Unscharfer Hintergrund aus dem Cover */
+  #bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; }
+  #bgimg { width: 100%; height: 100%; object-fit: cover; filter: blur(70px) saturate(1.5); transform: scale(1.4); opacity: 0; transition: opacity .8s; }
+  #bgimg.on { opacity: .38; }
+
+  .view { display: none; min-height: 100dvh; padding-top: env(safe-area-inset-top); padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .view.on { display: block; }
+
+  /* ---------- Jetzt läuft ---------- */
+  #now.on { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding-left: 24px; padding-right: 24px; }
+
+  .stage { --d: min(76vw, 42dvh, 360px); position: relative; width: var(--d); height: var(--d); margin-top: 8px; }
+  .spin, .sheen { position: absolute; inset: 0; border-radius: 50%; }
+  .spin {
+    background:
+      repeating-radial-gradient(circle at center, #0A1013 0 1.5px, #121C21 1.5px 3px),
+      #0A1013;
+    box-shadow: 0 28px 60px rgba(0,0,0,.65), 0 0 0 3px #1A2A31;
+    animation: spin 7s linear infinite; animation-play-state: paused;
+  }
+  .playing .spin { animation-play-state: running; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .sheen {
+    pointer-events: none;
+    background: conic-gradient(from 20deg, transparent 0 8%, rgba(255,255,255,.13) 14%, transparent 22% 52%, rgba(255,255,255,.10) 62%, transparent 70%);
+  }
+  .label { position: absolute; inset: 31%; border-radius: 50%; overflow: hidden; background: var(--accent); box-shadow: 0 0 0 4px #0A1013; }
+  .label img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .label img[src=""], .label img:not([src]) { display: none; }
+  .label::after { content: ""; position: absolute; left: 50%; top: 50%; width: 11%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+
+  .arm { position: absolute; left: 92%; top: -2%; width: 0; height: 0; transform-origin: 0 0; transform: rotate(-14deg);
+         transition: transform 1s cubic-bezier(.3,.7,.2,1); pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.5)); }
+  .playing .arm { transform: rotate(18deg); }
+  .arm .rod { position: absolute; left: -2px; top: 0; width: 4px; height: calc(var(--d) * .6); border-radius: 2px; background: linear-gradient(#E3EDEA, #93A9A5); }
+  .arm .pivot { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; background: #22343B; border: 3px solid #3B5661; }
+  .arm .head { position: absolute; left: -9px; top: calc(var(--d) * .6 - 8px); width: 18px; height: 30px; border-radius: 3px; background: #C9D6D3; }
+
+  .info { text-align: center; width: 100%; max-width: 420px; }
+  #pt { font-size: clamp(24px, 7vw, 32px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #pa { color: var(--muted); margin-top: 6px; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .timeline { width: 100%; max-width: 420px; }
+  #seek { height: 28px; display: flex; align-items: center; cursor: pointer; }
+  #track { width: 100%; height: 5px; border-radius: 3px; background: rgba(230,240,238,.16); overflow: hidden; }
+  #fill { height: 100%; width: 0; background: var(--accent); border-radius: 3px; }
+  .times { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  .controls { display: flex; align-items: center; gap: 26px; }
+  .ctl { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; }
+  .ctl svg { width: 28px; height: 28px; fill: var(--text); }
+  #play { width: 76px; height: 76px; background: var(--accent); box-shadow: 0 10px 28px rgba(242,181,68,.28); }
+  #play svg { width: 34px; height: 34px; fill: var(--accent-ink); }
+  .ctl:active { transform: scale(.94); }
+
+  /* ---------- Bibliothek ---------- */
+  header { display: flex; align-items: center; gap: 12px; padding: 20px 20px 8px; }
+  header h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; flex: 1; }
+  #back { display: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); font-size: 20px; }
+  #grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; padding: 12px 20px; }
+  @media (min-width: 640px) { #grid { grid-template-columns: repeat(4, 1fr); } }
+  .pl { text-align: left; }
+  .pl img, .pl .ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px; background: var(--surface); display: block; }
+  .pl span { display: block; margin-top: 8px; font-weight: 600; font-size: 15px; line-height: 1.25; }
+  #tracks { padding: 4px 20px; }
+  .tr { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; border-bottom: 1px solid var(--line); text-align: left; }
+  .tr img { width: 46px; height: 46px; border-radius: 8px; background: var(--surface); }
+  .tr .t { flex: 1; min-width: 0; }
+  .tr b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr small { color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr.on b { color: var(--accent); }
+
+  /* ---------- Login ---------- */
+  #login.on { display: flex; flex-direction: column; justify-content: center; padding: 0 28px; max-width: 460px; }
+  #login h2 { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+  #login p { color: var(--muted); line-height: 1.5; margin: 14px 0 26px; }
+  .primary { align-self: flex-start; background: var(--accent); color: var(--accent-ink); font-weight: 600; padding: 15px 26px; border-radius: 999px; }
+
+  /* ---------- Tabs ---------- */
+  #tabs { position: fixed; left: 16px; right: 16px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 6px; padding: 6px;
+          background: rgba(18,34,42,.82); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+          border: 1px solid var(--line); border-radius: 999px; max-width: 420px; margin: 0 auto; }
+  body.out #tabs { display: none; }
+  .tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 999px; color: var(--muted); font-weight: 600; }
+  .tab svg { width: 20px; height: 20px; fill: currentColor; }
+  .tab.on { background: var(--accent); color: var(--accent-ink); }
+
+  #toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+           background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px;
+           max-width: 90vw; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #toast.show { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spin { animation: none !important; }
+    .arm, #toast, #bgimg { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="bg"><img id="bgimg" alt=""></div>
+
+<section id="login" class="view">
+  <h2>Tiefsee</h2>
+  <p>Deine Spotify-Fernbedienung mit Schallplatte. Du brauchst Spotify Premium, und die Spotify-App muss im Hintergrund offen sein.</p>
+  <button class="primary" id="loginBtn">Mit Spotify anmelden</button>
+</section>
+
+<main id="now" class="view">
+  <div class="stage" id="stage">
+    <div class="spin">
+      <div class="label"><img id="art" alt=""></div>
+    </div>
+    <div class="sheen"></div>
+    <div class="arm"><div class="rod"></div><div class="pivot"></div><div class="head"></div></div>
+  </div>
+
+  <div class="info">
+    <div id="pt">Nichts läuft</div>
+    <div id="pa">Starte einen Titel oder wähle eine Playlist</div>
+  </div>
+
+  <div class="timeline">
+    <div id="seek" aria-label="Position"><div id="track"><div id="fill"></div></div></div>
+    <div class="times"><span id="tc">0:00</span><span id="td">0:00</span></div>
+  </div>
+
+  <div class="controls">
+    <button class="ctl" id="prev" aria-label="Vorheriger Titel"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12L9.5 12z"/></svg></button>
+    <button class="ctl" id="play" aria-label="Wiedergabe"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7z"/></svg></button>
+    <button class="ctl" id="next" aria-label="Nächster Titel"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM4 6l10.5 6L4 18z"/></svg></button>
+  </div>
+</main>
+
+<section id="lib" class="view">
+  <header>
+    <button id="back" aria-label="Zurück">←</button>
+    <h1 id="title">Playlists</h1>
+  </header>
+  <div id="grid"></div>
+  <div id="tracks"></div>
+</section>
+
+<nav id="tabs">
+  <button class="tab on" id="tabNow"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zm0 7a2 2 0 110 4 2 2 0 010-4z"/></svg>Jetzt</button>
+  <button class="tab" id="tabLib"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zM4 11h16v2H4zM4 17h10v2H4z"/></svg>Bibliothek</button>
+</nav>
+<div id="toast" role="status"></div>
+
+<script>
+// ====== EINSTELLUNGEN ======
+const CLIENT_ID = "b7076cf91d9541bfb1627dcbc70025a2";
+const REDIRECT_URI = location.origin + location.pathname;
+const SCOPES = "playlist-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing";
+// ===========================
+
+const $ = id => document.getElementById(id);
+const PLAY = "M8 5v14l11-7z", PAUSE = "M6 5h4v14H6zM14 5h4v14h-4z";
+let current = { playing: false, progress: 0, duration: 0, stamp: 0, uri: null };
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove("show"), 3200);
+}
+const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+
+// ---------- Anmeldung (PKCE, ohne Secret) ----------
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function login() {
+  const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  localStorage.setItem("verifier", verifier);
+  const p = new URLSearchParams({ client_id: CLIENT_ID, response_type: "code", redirect_uri: REDIRECT_URI,
+    scope: SCOPES, code_challenge_method: "S256", code_challenge: challenge });
+  location.href = "https://accounts.spotify.com/authorize?" + p;
+}
+async function tokenRequest(params) {
+  const r = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: CLIENT_ID, ...params }) });
+  if (!r.ok) throw new Error("token");
+  const d = await r.json();
+  localStorage.setItem("access", d.access_token);
+  if (d.refresh_token) localStorage.setItem("refresh", d.refresh_token);
+  localStorage.setItem("expires", Date.now() + d.expires_in * 1000 - 30000);
+}
+async function handleCallback() {
+  const code = new URLSearchParams(location.search).get("code");
+  if (!code) return;
+  try {
+    await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: REDIRECT_URI,
+      code_verifier: localStorage.getItem("verifier") });
+  } catch { toast("Anmeldung fehlgeschlagen"); }
+  history.replaceState({}, "", REDIRECT_URI);
+}
+async function token() {
+  if (Date.now() > Number(localStorage.getItem("expires") || 0)) {
+    const refresh = localStorage.getItem("refresh");
+    if (!refresh) return null;
+    try { await tokenRequest({ grant_type: "refresh_token", refresh_token: refresh }); } catch { return null; }
+  }
+  return localStorage.getItem("access");
+}
+async function api(path, opts = {}) {
+  const t = await token();
+  if (!t) { showLogin(); throw new Error("login"); }
+  const r = await fetch("https://api.spotify.com/v1" + path, { ...opts,
+    headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" } });
+  if (r.status === 204) return null;
+  if (!r.ok) { const e = new Error(r.status); e.status = r.status; throw e; }
+  const txt = await r.text();
+  return txt ? JSON.parse(txt) : null;
+}
+
+// ---------- Ansichten ----------
+function setView(v) {
+  ["login", "now", "lib"].forEach(id => $(id).classList.toggle("on", id === v));
+  $("tabNow").classList.toggle("on", v === "now");
+  $("tabLib").classList.toggle("on", v === "lib");
+  document.body.classList.toggle("out", v === "login");
+}
+function showLogin() { setView("login"); }
+
+async function showPlaylists() {
+  $("title").textContent = "Playlists"; $("back").style.display = "none";
+  $("tracks").style.display = "none"; $("grid").style.display = "grid";
+  const data = await api("/me/playlists?limit=50");
+  $("grid").replaceChildren(...data.items.filter(Boolean).map(p => {
+    const b = el("button", "pl");
+    const img = p.images && p.images[0] ? el("img") : el("div", "ph");
+    if (img.tagName === "IMG") { img.src = p.images[0].url; img.alt = ""; }
+    b.append(img, el("span", "", p.name));
+    b.onclick = () => showTracks(p);
+    return b;
+  }));
+}
+
+async function showTracks(p) {
+  $("title").textContent = p.name; $("back").style.display = "block";
+  $("grid").style.display = "none"; $("tracks").style.display = "block";
+  let data;
+  try { data = await api(`/playlists/${p.id}/items?limit=100`); }
+  catch { data = await api(`/playlists/${p.id}/tracks?limit=100`).catch(() => null); }
+  if (!data) { $("tracks").replaceChildren(el("p", "", "Titel konnten nicht geladen werden.")); return; }
+  $("tracks").replaceChildren(...data.items.map((it, i) => {
+    const t = it.item || it.track; if (!t) return el("span");
+    const b = el("button", "tr" + (t.uri === current.uri ? " on" : ""));
+    b.dataset.uri = t.uri;
+    const img = el("img"); img.alt = ""; if (t.album && t.album.images[2]) img.src = t.album.images[2].url;
+    const box = el("div", "t"); box.append(el("b", "", t.name), el("small", "", (t.artists || []).map(a => a.name).join(", ")));
+    b.append(img, box);
+    b.onclick = () => { play({ context_uri: p.uri, offset: { position: i } }); setView("now"); };
+    return b;
+  }));
+}
+
+// ---------- Player ----------
+const pos = () => Math.min(current.duration || 0, current.progress + (current.playing ? Date.now() - current.stamp : 0));
+
+function setPlaying(on) {
+  current.progress = pos(); current.stamp = Date.now(); current.playing = on;
+  $("now").classList.toggle("playing", on);
+  $("playIcon").setAttribute("d", on ? PAUSE : PLAY);
+}
+
+async function play(body) {
+  try { await api("/me/player/play", { method: "PUT", body: body ? JSON.stringify(body) : undefined }); setPlaying(true); setTimeout(poll, 700); }
+  catch (e) {
+    if (e.status === 404) toast("Kein aktives Gerät. Starte in der Spotify-App kurz einen Titel.");
+    else if (e.status === 403) toast("Dafür ist Spotify Premium nötig.");
+    else if (e.message !== "login") toast("Fehler " + e.message);
+  }
+}
+async function control(path, method = "POST") {
+  try { await api("/me/player/" + path, { method }); setTimeout(poll, 600); }
+  catch (e) { if (e.status === 404) toast("Kein aktives Gerät. Öffne die Spotify-App."); }
+}
+
+async function poll() {
+  let s;
+  try { s = await api("/me/player"); } catch { return; }
+  if (!s || !s.item) return;
+  const changed = s.item.uri !== current.uri;
+  current.progress = s.progress_ms; current.duration = s.item.duration_ms; current.stamp = Date.now(); current.uri = s.item.uri;
+  setPlaying(s.is_playing);
+  if (changed) {
+    $("pt").textContent = s.item.name;
+    $("pa").textContent = (s.item.artists || []).map(a => a.name).join(", ");
+    const imgs = (s.item.album && s.item.album.images) || [];
+    const big = imgs[1] || imgs[0];
+    $("art").src = big ? big.url : "";
+    $("bgimg").src = big ? big.url : "";
+    $("bgimg").classList.toggle("on", !!big);
+    $("td").textContent = fmt(current.duration);
+    document.querySelectorAll(".tr").forEach(b => b.classList.toggle("on", b.dataset.uri === current.uri));
+  }
+}
+
+function tick() {
+  if (!current.duration) return;
+  const p = pos();
+  $("fill").style.width = (p / current.duration * 100) + "%";
+  $("tc").textContent = fmt(p);
+}
+
+// ---------- Start ----------
+$("loginBtn").onclick = login;
+$("back").onclick = showPlaylists;
+$("tabNow").onclick = () => setView("now");
+$("tabLib").onclick = () => setView("lib");
+$("play").onclick = () => {
+  if (current.playing) { setPlaying(false); control("pause", "PUT"); } else { play(); }
+};
+$("next").onclick = () => control("next");
+$("prev").onclick = () => control("previous");
+$("seek").onclick = e => {
+  if (!current.duration) return;
+  const r = $("seek").getBoundingClientRect();
+  const ms = Math.floor((e.clientX - r.left) / r.width * current.duration);
+  api("/me/player/seek?position_ms=" + ms, { method: "PUT" })
+    .then(() => { current.progress = ms; current.stamp = Date.now(); tick(); })
+    .catch(() => toast("Springen nicht möglich"));
+};
+
+(async function init() {
+  await handleCallback();
+  if (!(await token())) return showLogin();
+  setView("now");
+  try { await showPlaylists(); await poll(); } catch {}
+  setInterval(poll, 4000);
+  setInterval(tick, 400);
+})();
+</script>
+</body>
+</html>
