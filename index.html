@@ -249,7 +249,7 @@ $("next").onclick = () => control("next");
 $("prev").onclick = () => control("previous");
 
 (async function init() {
-  if (CLIENT_ID === "DEINE_CLIENT_ID") { toast("Trage oben im Code deine Client ID ein."); }
+  if (CLIENT_ID === "b7076cf91d9541bfb1627dcbc70025a2") { toast("Trage oben im Code deine Client ID ein."); }
   await handleCallback();
   if (!(await token())) return showLogin();
   try { await showPlaylists(); await poll(); } catch {}
