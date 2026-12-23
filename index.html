@@ -54,9 +54,9 @@
   /* Plattenwechsel: alte Platte rollt links raus, neue rollt von rechts rein */
   #now { overflow-x: clip; }
   .roll { position: absolute; inset: 0; }
-  .roll.out { transition: transform .65s cubic-bezier(.5,0,.85,.45), opacity .65s ease-in; transform: translateX(-125vw) rotate(-640deg); opacity: 0; }
+  .roll.out { transition: transform .45s cubic-bezier(.5,0,.85,.45), opacity .45s ease-in; transform: translateX(-125vw) rotate(-640deg); opacity: 0; }
   .roll.pre { transition: none; transform: translateX(125vw) rotate(640deg); opacity: 0; }
-  .roll.in { transition: transform .9s cubic-bezier(.15,.85,.25,1), opacity .4s ease-out; transform: none; opacity: 1; }
+  .roll.in { transition: transform .7s cubic-bezier(.15,.85,.25,1), opacity .3s ease-out; transform: none; opacity: 1; }
   .info { transition: opacity .3s; }
   .swapping .arm { transform: rotate(-14deg); }
   .swapping .info { opacity: 0; }
@@ -405,7 +405,7 @@ async function play(body) {
   }
 }
 async function control(path, method = "POST") {
-  try { await api("/me/player/" + path, { method }); setTimeout(poll, 600); }
+  try { await api("/me/player/" + path, { method }); setTimeout(poll, 250); }
   catch (e) { if (e.status === 404) toast("Kein aktives Gerät. Öffne die Spotify-App."); }
 }
 async function queueAdd(uri) {
@@ -426,7 +426,9 @@ async function toggleLike() {
           catch { current.liked = !on; drawHeart(); toast("Speichern nicht möglich"); } }
 }
 
+let lastPoll = 0;
 async function poll() {
+  lastPoll = Date.now();
   let s;
   try { s = await api("/me/player"); } catch { return; }
   if (!s || !s.item) return;
@@ -459,17 +461,19 @@ async function swapRecord(apply) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (swapping || reduce || !now.classList.contains("on")) { apply(); return; }
   swapping = true; now.classList.add("swapping"); roll.className = "roll out";
-  await new Promise(r => setTimeout(r, 650));
+  await new Promise(r => setTimeout(r, 450));
   apply();
   roll.className = "roll pre"; void roll.offsetWidth;
   roll.className = "roll in";
   now.classList.remove("swapping");
-  await new Promise(r => setTimeout(r, 900));
+  await new Promise(r => setTimeout(r, 700));
   roll.className = "roll"; swapping = false;
 }
 function tick() {
   if (!current.duration) return;
   const p = pos(); $("fill").style.width = (p / current.duration * 100) + "%"; $("tc").textContent = fmt(p);
+  // Kurz vor und nach Titelende schneller nachfragen, damit die Platte sofort wechselt
+  if (current.playing && p >= current.duration - 1500 && Date.now() - lastPoll > 600) poll();
 }
 
 // ---------- Sheet (Geräte, Warteschlange) ----------
@@ -542,7 +546,7 @@ $("seek").onclick = e => {
   if (!(await token())) return setView("login");
   setView("now");
   await poll();
-  setInterval(poll, 4000);
+  setInterval(poll, 1500);
   setInterval(tick, 400);
 })();
 </script>
