@@ -46,7 +46,7 @@
   .label::after { content: ""; position: absolute; left: 50%; top: 50%; width: 11%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
   .arm { position: absolute; left: 92%; top: -2%; width: 0; height: 0; transform-origin: 0 0; transform: rotate(-14deg);
          transition: transform 1s cubic-bezier(.3,.7,.2,1); pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.5)); }
-  .playing .arm { transform: rotate(18deg); }
+  .playing .arm { transform: rotate(var(--ang, -2deg)); }
   .arm .rod { position: absolute; left: -2px; top: 0; width: 4px; height: calc(var(--d) * .6); border-radius: 2px; background: linear-gradient(#E3EDEA, #93A9A5); }
   .arm .pivot { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; background: #22343B; border: 3px solid #3B5661; }
   .arm .head { position: absolute; left: -9px; top: calc(var(--d) * .6 - 8px); width: 18px; height: 30px; border-radius: 3px; background: #C9D6D3; }
@@ -472,7 +472,10 @@ async function swapRecord(apply) {
 }
 function tick() {
   if (!current.duration) return;
-  const p = pos(); $("fill").style.width = (p / current.duration * 100) + "%"; $("tc").textContent = fmt(p);
+  const p = pos(); const frac = Math.min(1, p / current.duration);
+  $("fill").style.width = (frac * 100) + "%"; $("tc").textContent = fmt(p);
+  // Nadel wandert von der äußeren Rille (-2°) nach innen zum Label (21°)
+  $("now").style.setProperty("--ang", (-2 + 23 * frac).toFixed(2) + "deg");
   // Kurz vor und nach Titelende schneller nachfragen, damit die Platte sofort wechselt
   if (current.playing && p >= current.duration - 1500 && Date.now() - lastPoll > 600) poll();
 }
