@@ -398,6 +398,7 @@ function setPlaying(on) {
 function drawHeart() { $("heartPath").setAttribute("d", current.liked ? HEART_ON : HEART_OFF); $("heart").classList.toggle("act", current.liked); }
 
 async function play(body) {
+  lockUntil = Date.now() + 2500;
   try { await api("/me/player/play", { method: "PUT", body: body ? JSON.stringify(body) : undefined }); setPlaying(true); setTimeout(poll, 700); }
   catch (e) {
     if (e.status === 404) toast("Kein aktives Gerät. Starte in der Spotify-App kurz einen Titel.");
@@ -427,7 +428,7 @@ async function toggleLike() {
           catch { current.liked = !on; drawHeart(); toast("Speichern nicht möglich"); } }
 }
 
-let lastPoll = 0;
+let lastPoll = 0, lockUntil = 0;
 async function poll() {
   lastPoll = Date.now();
   let s;
@@ -435,7 +436,8 @@ async function poll() {
   if (!s || !s.item) return;
   const changed = s.item.uri !== current.uri;
   current.progress = s.progress_ms; current.duration = s.item.duration_ms; current.stamp = Date.now(); current.uri = s.item.uri; current.id = s.item.id;
-  setPlaying(s.is_playing);
+  // Direkt nach Play/Pause meldet Spotify kurz noch den alten Zustand: ignorieren
+  if (Date.now() > lockUntil) setPlaying(s.is_playing);
   $("shuffle").classList.toggle("act", !!s.shuffle_state);
   $("repeat").classList.toggle("act", s.repeat_state && s.repeat_state !== "off");
   $("repeat").dataset.mode = s.repeat_state || "off";
@@ -528,7 +530,7 @@ $("loginBtn").onclick = login;
 $("tabNow").onclick = () => setView("now");
 $("tabSearch").onclick = () => setView("search");
 $("tabLib").onclick = () => setView("lib");
-$("play").onclick = () => { if (current.playing) { setPlaying(false); control("pause", "PUT"); } else play(); };
+$("play").onclick = () => { lockUntil = Date.now() + 2500; if (current.playing) { setPlaying(false); control("pause", "PUT"); } else play(); };
 $("next").onclick = () => control("next");
 $("prev").onclick = () => control("previous");
 $("heart").onclick = toggleLike;
