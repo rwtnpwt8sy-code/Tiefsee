@@ -281,7 +281,8 @@ async function api(path, opts = {}) {
   if (r.status === 204) return null;
   if (!r.ok) { const e = new Error(r.status); e.status = r.status; throw e; }
   const txt = await r.text();
-  return txt ? JSON.parse(txt) : null;
+  if (!txt) return null;
+  try { return JSON.parse(txt); } catch { return null; }
 }
 
 // ---------- Ansichten ----------
